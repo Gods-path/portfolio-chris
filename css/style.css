@@ -1,0 +1,1425 @@
+/* ============================================================
+   PORTFOLIO — Chris Dylan Kemdjeu
+   style.css — structure, typographie et mise en forme
+
+   SOMMAIRE
+     1.  Variables (:root)
+     2.  Reset & bases
+     3.  Typographie
+     4.  Layout / grille
+     5.  Boutons
+     6.  Sprite & icônes technos
+     7.  Préloader
+     8.  Curseur personnalisé
+     9.  Header & navigation
+     10. Hero
+     11. À propos + stats
+     12. Compétences + marquee
+     13. Pipeline
+     14. Expérience (timeline)
+     15. Projets
+     16. Certifications & International
+     17. Contact
+     18. Footer
+     19. Responsive
+   ============================================================ */
+
+/* ============================================================
+   1. VARIABLES
+   ============================================================ */
+:root {
+  /* --- Couleurs : thème sombre premium --- */
+  --color-bg:            #0A0A0F;
+  --color-bg-soft:       #101018;
+  --color-surface:       #14141C;
+  --color-surface-2:     #1A1A24;
+  --color-border:        rgba(237, 237, 242, 0.08);
+  --color-border-strong: rgba(237, 237, 242, 0.18);
+
+  --color-text:          #EDEDF2;   /* contraste 17.6:1  — AAA */
+  --color-text-muted:    #A0A0B0;   /* contraste  7.7:1  — AAA */
+  --color-text-dim:      #7E7E8F;   /* contraste  4.9:1  — AA  */
+
+  /* --- Accents : dégradé cyan → violet --- */
+  --accent-cyan:   #22D3EE;
+  --accent-violet: #8B5CF6;
+  --gradient-accent: linear-gradient(120deg, var(--accent-cyan), var(--accent-violet));
+
+  /* --- Typographie --- */
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --font-body:    "Inter", system-ui, -apple-system, sans-serif;
+
+  --fs-hero:  clamp(2.75rem, 6.3vw, 6rem);
+  --fs-h2:    clamp(2rem, 5vw, 3.75rem);
+  --fs-h3:    clamp(1.25rem, 2.2vw, 1.75rem);
+  --fs-lead:  clamp(1.05rem, 1.6vw, 1.35rem);
+  --fs-body:  1rem;
+  --fs-small: 0.875rem;
+  --fs-micro: 0.75rem;
+
+  /* --- Espacements & structure --- */
+  --shell-max:   1280px;
+  --shell-pad:   clamp(1.25rem, 4vw, 3.5rem);
+  --section-pad: clamp(5rem, 12vw, 10rem);
+  --radius:      18px;
+  --radius-lg:   28px;
+  --header-h:    76px;
+
+  /* --- Durées & courbes (jamais de linear) --- */
+  --ease:     cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 400ms;
+  --dur-mid:  600ms;
+  --dur-slow: 800ms;
+}
+
+/* ============================================================
+   2. RESET & BASES
+   ============================================================ */
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+* { margin: 0; padding: 0; }
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  /* `clip` plutôt que `hidden` : empêche le débordement horizontal
+     (halo du hero, rail du marquee) SANS créer de conteneur de
+     défilement, ce qui casserait le position:sticky de la photo
+     « À propos ». `hidden` sert de repli aux vieux navigateurs. */
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+
+body {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+  overflow-x: clip;
+  min-height: 100vh;
+}
+
+/* Verrouillage du scroll pendant le préloader (uniquement si JS actif) */
+html.js body.is-loading { overflow: hidden; }
+
+/* Halos d'ambiance fixes en arrière-plan */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60rem 40rem at 78% -8%,  rgba(139, 92, 246, 0.10), transparent 60%),
+    radial-gradient(50rem 40rem at 8%  12%, rgba(34, 211, 238, 0.06), transparent 55%);
+}
+
+img, svg { display: block; max-width: 100%; }
+img { height: auto; }
+a { color: inherit; text-decoration: none; }
+ul, ol { list-style: none; }
+button, input, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; }
+
+/* Accessibilité — focus toujours visible, même avec curseur custom */
+:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* Les ancres ne passent plus sous le header fixe */
+.section,
+.hero,
+section[id],
+div[id] { scroll-margin-top: calc(var(--header-h) + 1.5rem); }
+
+/* Lien d'évitement clavier */
+.skip-link {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  z-index: 500;
+  transform: translate(-50%, -130%);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  padding: 0.75rem 1.25rem;
+  border-radius: 0 0 var(--radius) var(--radius);
+  transition: transform var(--dur-fast) var(--ease);
+}
+.skip-link:focus { transform: translate(-50%, 0); }
+
+/* Utilitaire : masqué visuellement mais lu par les lecteurs d'écran */
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ============================================================
+   3. TYPOGRAPHIE
+   ============================================================ */
+h1, h2, h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1.03;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+strong { color: var(--color-text); font-weight: 600; }
+
+/* ============================================================
+   4. LAYOUT / GRILLE
+   ============================================================ */
+.shell {
+  width: 100%;
+  max-width: var(--shell-max);
+  margin-inline: auto;
+  padding-inline: var(--shell-pad);
+}
+
+.section {
+  position: relative;
+  padding-block: var(--section-pad);
+}
+
+.section__head {
+  max-width: 44rem;
+  margin-bottom: clamp(2.5rem, 6vw, 4.5rem);
+}
+
+.section__index {
+  font-family: var(--font-display);
+  font-size: var(--fs-small);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-cyan);
+  margin-bottom: 1rem;
+}
+
+.section__title {
+  font-size: var(--fs-h2);
+  margin-bottom: 1.25rem;
+}
+
+.section__sub {
+  font-size: var(--fs-lead);
+  color: var(--color-text-muted);
+  max-width: 40rem;
+}
+
+/* ============================================================
+   5. BOUTONS
+   ============================================================ */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-family: var(--font-display);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  padding: 0.95rem 1.65rem;
+  border-radius: 100px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  will-change: transform;
+  transition: transform var(--dur-fast) var(--ease),
+              box-shadow var(--dur-fast) var(--ease),
+              background-color var(--dur-fast) var(--ease),
+              border-color var(--dur-fast) var(--ease);
+}
+
+.btn--primary {
+  background: var(--gradient-accent);
+  color: #05050A;
+  font-weight: 600;
+}
+.btn--primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 34px -10px rgba(139, 92, 246, 0.55);
+}
+
+.btn--ghost {
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
+}
+.btn--ghost:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-cyan);
+  background: rgba(34, 211, 238, 0.07);
+}
+
+.btn--block { width: 100%; }
+
+/* ============================================================
+   6. SPRITE & ICÔNES TECHNOS
+   Les logos viennent de Simple Icons (CC0), injectés en sprite
+   inline par scripts/build-sprite.mjs. Deux <use> superposés :
+   une couche grise au repos, une couche dégradée en opacity 0→1
+   au survol (on n'anime ainsi que de l'opacity : 60fps garanti).
+   ============================================================ */
+.icon-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.tech-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  will-change: transform;
+  transition: transform var(--dur-fast) var(--ease);
+}
+.tech-icon__base {
+  fill: var(--color-text-muted);
+}
+.tech-icon__grad {
+  fill: url(#iconGrad);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+/* Survol de la pastille : logo coloré + légère mise à l'échelle */
+.skill-chip:hover .tech-icon,
+.skill-chip:focus-within .tech-icon { transform: scale(1.18); }
+.skill-chip:hover .tech-icon__grad,
+.skill-chip:focus-within .tech-icon__grad { opacity: 1; }
+
+/* ============================================================
+   7. PRÉLOADER
+   Compteur 0→100, barre en scaleX (jamais width), puis le rideau
+   se lève en translateY.
+   ============================================================ */
+.preloader { display: none; }
+
+html.js .preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: grid;
+  place-items: center;
+  background: var(--color-bg);
+  will-change: transform;
+  transition: transform var(--dur-slow) var(--ease);
+}
+
+.preloader__inner {
+  width: min(82vw, 420px);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.preloader__name {
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 4vw, 2rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  background: var(--gradient-accent);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.preloader__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.preloader__label {
+  font-size: var(--fs-micro);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+}
+.preloader__count {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 8vw, 3.5rem);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+
+.preloader__bar {
+  width: 100%;
+  height: 2px;
+  background: var(--color-border);
+  overflow: hidden;
+}
+.preloader__fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--gradient-accent);
+  transform: scaleX(0);
+  transform-origin: left center;
+  will-change: transform;
+}
+
+/* Rideau qui se lève */
+html.js .preloader.is-done { transform: translateY(-101%); }
+
+/* ============================================================
+   8. CURSEUR PERSONNALISÉ
+   Activé seulement sur pointeur fin + hover (classe .has-cursor
+   posée par le script inline du <head>).
+   ============================================================ */
+.cursor { display: none; }
+
+html.has-cursor .cursor {
+  display: block;
+  position: fixed;
+  top: 0; left: 0;
+  z-index: 400;
+  pointer-events: none;
+  /* invisible tant que la souris n'a pas bougé : évite de voir
+     le curseur posé au centre de l'écran au chargement */
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+html.has-cursor.cursor-active .cursor { opacity: 1; }
+
+/* On masque le curseur système uniquement quand le custom est actif */
+html.has-cursor,
+html.has-cursor a,
+html.has-cursor button,
+html.has-cursor input,
+html.has-cursor textarea { cursor: none; }
+
+.cursor__dot,
+.cursor__ring {
+  position: fixed;
+  top: 0; left: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.cursor__dot {
+  width: 6px; height: 6px;
+  margin: -3px 0 0 -3px;
+  background: var(--accent-cyan);
+}
+
+.cursor__ring {
+  width: 40px; height: 40px;
+  margin: -20px 0 0 -20px;
+  border: 1px solid var(--color-border-strong);
+  transition: border-color var(--dur-fast) var(--ease),
+              background-color var(--dur-fast) var(--ease);
+}
+
+/* État « grossi » au survol d'un lien ou d'une carte */
+html.has-cursor.cursor-grow .cursor__ring {
+  border-color: var(--accent-cyan);
+  background: rgba(34, 211, 238, 0.07);
+}
+
+/* ============================================================
+   9. HEADER & NAVIGATION
+   ============================================================ */
+.site-header {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 100;
+  height: var(--header-h);
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid transparent;
+  transition: background-color var(--dur-fast) var(--ease),
+              border-color var(--dur-fast) var(--ease);
+}
+/* Fond translucide une fois la page défilée (classe posée en JS) */
+.site-header.is-stuck {
+  background: rgba(10, 10, 15, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom-color: var(--color-border);
+}
+
+.site-header__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-family: var(--font-display);
+}
+.brand__mark {
+  display: grid;
+  place-items: center;
+  width: 38px; height: 38px;
+  flex: none;
+  border-radius: 11px;
+  background: var(--gradient-accent);
+  color: #05050A;
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: -0.02em;
+}
+.brand__name {
+  font-size: var(--fs-small);
+  font-weight: 500;
+}
+
+.nav__list {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.nav__link {
+  display: inline-block;
+  padding: 0.5rem 0.9rem;
+  font-size: var(--fs-small);
+  color: var(--color-text-muted);
+  border-radius: 100px;
+  transition: color var(--dur-fast) var(--ease),
+              background-color var(--dur-fast) var(--ease);
+}
+.nav__link:hover { color: var(--color-text); }
+
+/* Section courante pendant le scroll */
+.nav__link[aria-current="true"] {
+  color: var(--color-text);
+  background: rgba(237, 237, 242, 0.06);
+}
+
+.nav__link--cta {
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
+  margin-left: 0.5rem;
+}
+.nav__link--cta:hover {
+  border-color: var(--accent-cyan);
+  background: rgba(34, 211, 238, 0.07);
+}
+
+/* Burger mobile */
+.nav-toggle {
+  display: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  width: 44px; height: 44px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.nav-toggle span {
+  display: block;
+  width: 18px; height: 2px;
+  margin-inline: auto;
+  background: var(--color-text);
+  transition: transform var(--dur-fast) var(--ease),
+              opacity var(--dur-fast) var(--ease);
+}
+
+/* Menu mobile plein écran */
+.mobile-nav {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 10, 15, 0.97);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.mobile-nav[hidden] { display: none; }
+.mobile-nav__list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+}
+.mobile-nav__link {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 8vw, 2.75rem);
+  letter-spacing: -0.02em;
+  transition: color var(--dur-fast) var(--ease);
+}
+.mobile-nav__link:hover { color: var(--accent-cyan); }
+
+/* ============================================================
+   10. HERO
+   ============================================================ */
+.hero {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-top: calc(var(--header-h) + 2rem);
+  padding-bottom: 3.5rem;
+}
+
+.hero__grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  align-items: center;
+  gap: clamp(2rem, 5vw, 4rem);
+}
+
+.hero__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: var(--fs-small);
+  color: var(--color-text-muted);
+  padding: 0.4rem 0.95rem;
+  border: 1px solid var(--color-border);
+  border-radius: 100px;
+  background: var(--color-surface);
+  margin-bottom: 1.75rem;
+}
+.hero__status-dot {
+  width: 8px; height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent-cyan);
+}
+
+.hero__title {
+  font-size: var(--fs-hero);
+  letter-spacing: -0.045em;
+  margin-bottom: 1.5rem;
+}
+/* Chaque ligne reste d'un bloc : une fois le titre découpé en
+   lettres (inline-block), le navigateur pourrait sinon césurer
+   entre deux caractères. */
+.hero__title-line {
+  display: block;
+  white-space: nowrap;
+}
+.hero__title-line--accent {
+  background: var(--gradient-accent);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero__roles {
+  font-family: var(--font-display);
+  font-size: var(--fs-lead);
+  margin-bottom: 1.5rem;
+}
+.hero__roles .sep {
+  color: var(--accent-violet);
+  margin-inline: 0.4rem;
+}
+
+.hero__pitch {
+  font-size: var(--fs-lead);
+  color: var(--color-text-muted);
+  max-width: 38rem;
+  margin-bottom: 2.25rem;
+}
+
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 2.5rem;
+}
+
+.hero__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2rem;
+}
+.hero__meta li { font-size: var(--fs-small); }
+.hero__meta-label {
+  display: block;
+  font-size: var(--fs-micro);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+  margin-bottom: 0.25rem;
+}
+
+/* --- Visuel hero : halo + cadre photo --- */
+.hero__visual {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 420px;
+}
+
+.hero__halo {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(115%, 520px);
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+.hero__halo-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  filter: blur(42px);
+  will-change: transform;
+}
+.hero__halo-layer--a {
+  background: radial-gradient(circle at 36% 34%, rgba(34, 211, 238, 0.55), transparent 62%);
+}
+.hero__halo-layer--b {
+  background: radial-gradient(circle at 66% 62%, rgba(139, 92, 246, 0.60), transparent 64%);
+}
+
+.hero__photo-wrap {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  justify-content: center;   /* centre le cadre quelle que soit sa largeur */
+  will-change: transform;
+}
+
+/* Photo détourée : on la dimensionne par la HAUTEUR, car la
+   silhouette est très élancée (ratio ≈ 0.38). */
+.hero__photo {
+  height: clamp(380px, 68vh, 640px);
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  /* l'ombre portée suit le contour détouré, pas une boîte */
+  filter: drop-shadow(0 30px 45px rgba(0, 0, 0, 0.55));
+}
+
+/* Posé en bas à gauche du bloc visuel, donc à l'écart de la
+   silhouette qui est centrée. */
+.hero__badge {
+  position: absolute;
+  left: 0;
+  bottom: 8%;
+  font-family: var(--font-display);
+  font-size: var(--fs-micro);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: rgba(20, 20, 28, 0.82);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--color-border-strong);
+  padding: 0.45rem 1rem;
+  border-radius: 100px;
+  white-space: nowrap;
+}
+
+.hero__scroll {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  margin-inline: auto;
+  font-size: var(--fs-micro);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+  transition: color var(--dur-fast) var(--ease);
+}
+.hero__scroll:hover { color: var(--color-text); }
+.hero__scroll-line {
+  width: 1px;
+  height: 46px;
+  background: linear-gradient(var(--accent-cyan), transparent);
+}
+
+/* ============================================================
+   11. À PROPOS + STATS
+   ============================================================ */
+.about__grid {
+  display: grid;
+  grid-template-columns: 0.85fr 1.15fr;
+  gap: clamp(2rem, 6vw, 5rem);
+  align-items: start;
+}
+
+.about__media {
+  position: sticky;
+  top: calc(var(--header-h) + 2rem);
+}
+.about__photo {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+}
+
+.about__lead {
+  font-size: var(--fs-lead);
+  margin-bottom: 1.5rem;
+}
+.about__text {
+  color: var(--color-text-muted);
+  margin-bottom: 3rem;
+  max-width: 44rem;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+  border-top: 1px solid var(--color-border);
+  padding-top: 2.5rem;
+}
+.stat__num {
+  display: block;
+  font-family: var(--font-display);
+  font-size: clamp(2.25rem, 5vw, 3.5rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  background: var(--gradient-accent);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.stat__label {
+  display: block;
+  margin-top: 0.5rem;
+  font-size: var(--fs-small);
+  color: var(--color-text-muted);
+}
+
+/* ============================================================
+   12. COMPÉTENCES + MARQUEE
+   ============================================================ */
+.skills__groups {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.25rem;
+}
+
+.skill-group {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: clamp(1.5rem, 3vw, 2.25rem);
+  will-change: transform;
+  transition: border-color var(--dur-fast) var(--ease),
+              transform var(--dur-fast) var(--ease);
+}
+.skill-group:hover {
+  border-color: var(--color-border-strong);
+  transform: translateY(-4px);
+}
+.skill-group__title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  font-size: var(--fs-h3);
+  margin-bottom: 1.5rem;
+}
+.skill-group__num {
+  font-size: var(--fs-micro);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--accent-cyan);
+}
+
+.skill-group__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.skill-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 1rem;
+  font-size: var(--fs-small);
+  color: var(--color-text-muted);
+  background: var(--color-bg-soft);
+  border: 1px solid var(--color-border);
+  border-radius: 100px;
+  transition: color var(--dur-fast) var(--ease),
+              border-color var(--dur-fast) var(--ease);
+}
+.skill-chip:hover {
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
+}
+
+/* --- Marquee --- */
+.marquee {
+  margin-top: clamp(2.5rem, 6vw, 4rem);
+  overflow: hidden;
+  border-block: 1px solid var(--color-border);
+  padding-block: 1.5rem;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+.marquee__track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+}
+.marquee__group {
+  display: flex;
+  align-items: center;
+  gap: 3rem;
+  padding-right: 3rem;
+}
+.marquee__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: clamp(1.1rem, 2.4vw, 1.6rem);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--color-text-dim);
+}
+.marquee__item .tech-icon {
+  width: 24px;
+  height: 24px;
+  fill: var(--color-text-dim);
+}
+
+/* ============================================================
+   13. PIPELINE
+   ============================================================ */
+.pipeline__stage {
+  position: relative;   /* ancre la liste textuelle masquée */
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, var(--color-surface), var(--color-bg-soft));
+  padding: clamp(1.5rem, 4vw, 3rem);
+}
+
+.pipeline__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* --- Le tracé --- */
+.pipeline__rail {
+  stroke: var(--color-border-strong);
+  stroke-width: 2;
+  fill: none;
+}
+.pipeline__trace {
+  stroke: url(#pipeGrad);
+  stroke-width: 3;
+  fill: none;
+  stroke-linecap: round;
+  /* dasharray/dashoffset sont posés par main.js après mesure */
+}
+.pipeline__packet {
+  fill: var(--color-text);
+  opacity: 0;
+}
+
+/* --- Les étapes --- */
+.pipe-node__fx {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(1);
+  transition: transform var(--dur-mid) var(--ease);
+}
+.pipe-node.is-on .pipe-node__fx { transform: scale(1.08); }
+
+.pipe-node__halo {
+  fill: url(#pipeGrad);
+  opacity: 0;
+  transition: opacity var(--dur-mid) var(--ease);
+}
+.pipe-node.is-on .pipe-node__halo { opacity: 0.22; }
+
+.pipe-node__disc {
+  fill: var(--color-bg-soft);
+  stroke: var(--color-border-strong);
+  stroke-width: 1.5;
+  transition: stroke var(--dur-mid) var(--ease);
+}
+.pipe-node.is-on .pipe-node__disc { stroke: var(--accent-cyan); }
+
+.pipe-node__icon {
+  fill: none;
+  stroke: var(--color-text-dim);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke var(--dur-mid) var(--ease);
+}
+.pipe-node.is-on .pipe-node__icon { stroke: var(--color-text); }
+
+.pipe-node__label,
+.pipe-node__sub {
+  text-anchor: middle;
+  font-family: var(--font-display);
+  transition: fill var(--dur-mid) var(--ease);
+}
+.pipe-node__label {
+  font-size: 19px;
+  font-weight: 600;
+  fill: var(--color-text-dim);
+}
+.pipe-node.is-on .pipe-node__label { fill: var(--color-text); }
+
+.pipe-node__sub {
+  font-size: 13px;
+  font-family: var(--font-body);
+  fill: var(--color-text-dim);
+  opacity: 0.7;
+}
+.pipe-node.is-on .pipe-node__sub { fill: var(--color-text-muted); }
+
+/* --- Liste textuelle : masquée visuellement sur grand écran,
+       mais toujours lue par les lecteurs d'écran --- */
+.pipeline__steps {
+  position: absolute;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.pipeline-step { color: var(--color-text-muted); }
+.pipeline-step strong {
+  font-family: var(--font-display);
+  color: var(--color-text);
+}
+.pipeline-step__dot {
+  width: 10px; height: 10px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--gradient-accent);
+}
+
+/* ============================================================
+   14. EXPÉRIENCE (TIMELINE)
+   ============================================================ */
+.timeline {
+  position: relative;
+  max-width: 48rem;
+  margin-inline: auto;
+  padding-left: 2.25rem;
+}
+/* Rail gris */
+.timeline::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background: var(--color-border);
+}
+/* Remplissage dégradé — scaleY piloté en JS (étape 3) */
+.timeline__fill {
+  position: absolute;
+  left: 7px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background: var(--gradient-accent);
+  transform: scaleY(0);
+  transform-origin: top center;
+  will-change: transform;
+}
+
+.timeline__item {
+  position: relative;
+  padding-bottom: clamp(2.5rem, 5vw, 3.5rem);
+}
+.timeline__item:last-child { padding-bottom: 0; }
+
+.timeline__marker {
+  position: absolute;
+  left: calc(-2.25rem + 1px);
+  top: 6px;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: var(--color-bg);
+  border: 2px solid var(--color-border-strong);
+  transition: border-color var(--dur-mid) var(--ease);
+}
+/* Étape atteinte pendant le scroll */
+.timeline__item.is-reached .timeline__marker {
+  border-color: var(--accent-cyan);
+}
+
+.timeline__period {
+  font-family: var(--font-display);
+  font-size: var(--fs-small);
+  color: var(--accent-cyan);
+  margin-bottom: 0.5rem;
+}
+.timeline__role {
+  font-size: var(--fs-h3);
+  margin-bottom: 0.25rem;
+}
+.timeline__org {
+  font-size: var(--fs-small);
+  color: var(--color-text-muted);
+  margin-bottom: 0.9rem;
+}
+.timeline__desc {
+  color: var(--color-text-muted);
+  max-width: 38rem;
+}
+
+/* ============================================================
+   15. PROJETS
+   ============================================================ */
+.projects__grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+}
+
+/* .project-card porte l'animation d'apparition (translateY) et la
+   perspective ; .project-card__tilt porte la rotation 3D. Deux
+   éléments distincts, sinon les deux transforms s'écraseraient. */
+.project-card {
+  perspective: 900px;
+}
+
+.project-card__tilt {
+  position: relative;
+  height: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  overflow: hidden;
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition: border-color var(--dur-fast) var(--ease),
+              box-shadow var(--dur-fast) var(--ease);
+}
+.project-card__tilt:hover {
+  border-color: var(--color-border-strong);
+  box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.9);
+}
+
+/* Reflet lumineux qui suit la souris (--mx / --my posés en JS) */
+.project-card__glow {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(16rem 16rem at var(--mx, 50%) var(--my, 0%),
+              rgba(34, 211, 238, 0.20), transparent 62%);
+  transition: opacity var(--dur-fast) var(--ease);
+}
+.project-card__tilt:hover .project-card__glow { opacity: 1; }
+
+.project-card__inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: clamp(1.5rem, 3vw, 2.25rem);
+}
+.project-card__tag {
+  font-size: var(--fs-micro);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-violet);
+  margin-bottom: 1rem;
+}
+.project-card__title {
+  font-size: var(--fs-h3);
+  margin-bottom: 0.9rem;
+}
+.project-card__desc {
+  font-size: var(--fs-small);
+  color: var(--color-text-muted);
+  margin-bottom: 1.5rem;
+}
+.project-card__stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+.project-card__stack li {
+  font-size: var(--fs-micro);
+  padding: 0.3rem 0.7rem;
+  border-radius: 100px;
+  background: var(--color-bg-soft);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+}
+.project-card__link {
+  margin-top: auto;
+  font-family: var(--font-display);
+  font-size: var(--fs-small);
+  color: var(--accent-cyan);
+}
+.project-card__link--static { color: var(--color-text-dim); }
+
+/* ============================================================
+   16. CERTIFICATIONS & INTERNATIONAL
+   ============================================================ */
+.credentials__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(2rem, 6vw, 4rem);
+}
+.credentials__subtitle {
+  font-size: var(--fs-small);
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--color-text-dim);
+  margin-top: 2.5rem;
+  margin-bottom: 1rem;
+}
+.cred-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.cred-list--inline {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.cred-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  transition: border-color var(--dur-fast) var(--ease);
+}
+.cred-item:hover { border-color: var(--color-border-strong); }
+.cred-list--inline .cred-item { flex: 1; min-width: 140px; }
+.cred-item__name { font-weight: 500; }
+.cred-item__org {
+  font-size: var(--fs-small);
+  color: var(--color-text-muted);
+}
+
+.highlight-card {
+  padding: clamp(1.75rem, 4vw, 2.75rem);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border-strong);
+  background:
+    linear-gradient(135deg, rgba(34, 211, 238, 0.08), rgba(139, 92, 246, 0.08)),
+    var(--color-surface);
+}
+.highlight-card__kicker {
+  font-size: var(--fs-micro);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-cyan);
+  margin-bottom: 1rem;
+}
+.highlight-card__title {
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  margin-bottom: 0.5rem;
+}
+.highlight-card__place {
+  font-family: var(--font-display);
+  color: var(--accent-violet);
+  margin-bottom: 1rem;
+}
+.highlight-card__desc { color: var(--color-text-muted); }
+
+/* ============================================================
+   17. CONTACT
+   ============================================================ */
+.contact__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(2.5rem, 6vw, 5rem);
+  align-items: start;
+}
+.contact__channels {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  margin-top: 2.5rem;
+}
+.contact__channel-label {
+  display: block;
+  font-size: var(--fs-micro);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+  margin-bottom: 0.2rem;
+}
+.contact__channel-value {
+  font-size: var(--fs-lead);
+  transition: color var(--dur-fast) var(--ease);
+}
+a.contact__channel-value:hover { color: var(--accent-cyan); }
+
+.contact__form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: clamp(1.75rem, 4vw, 2.75rem);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.field__label {
+  font-size: var(--fs-small);
+  color: var(--color-text-muted);
+}
+.field__input {
+  padding: 0.9rem 1.1rem;
+  background: var(--color-bg-soft);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  transition: border-color var(--dur-fast) var(--ease),
+              background-color var(--dur-fast) var(--ease);
+}
+.field__input::placeholder { color: var(--color-text-dim); }
+.field__input:focus {
+  outline: none;
+  border-color: var(--accent-cyan);
+  background: var(--color-bg);
+}
+.field__input--area {
+  resize: vertical;
+  min-height: 120px;
+}
+.contact__form-note {
+  font-size: var(--fs-small);
+  color: var(--accent-cyan);
+  min-height: 1.25rem;
+}
+
+/* ============================================================
+   18. FOOTER
+   ============================================================ */
+.site-footer {
+  border-top: 1px solid var(--color-border);
+  padding-block: 3rem;
+}
+.site-footer__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.site-footer__name {
+  font-family: var(--font-display);
+  font-size: var(--fs-h3);
+  letter-spacing: -0.02em;
+}
+.site-footer__copy {
+  font-size: var(--fs-small);
+  color: var(--color-text-dim);
+}
+
+/* ============================================================
+   19. RESPONSIVE
+   ============================================================ */
+@media (max-width: 1024px) {
+  .hero__grid { grid-template-columns: 1fr 0.8fr; }
+  .projects__grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 860px) {
+  .nav { display: none; }
+  .nav-toggle { display: flex; }
+
+  .hero { min-height: auto; }
+  .hero__grid { grid-template-columns: 1fr; }
+  .hero__visual { order: -1; min-height: 340px; }
+  .hero__photo { height: clamp(300px, 42vh, 420px); }
+
+  .about__grid { grid-template-columns: 1fr; }
+  .about__media { position: static; max-width: 420px; }
+
+  .skills__groups,
+  .projects__grid,
+  .credentials__grid,
+  .contact__grid { grid-template-columns: 1fr; }
+}
+
+/* En dessous de 760px, le schéma horizontal devient illisible :
+   on bascule sur la liste verticale, qui sort de son état
+   « masqué visuellement ». */
+@media (max-width: 760px) {
+  .pipeline__svg { display: none; }
+
+  .pipeline__steps {
+    position: relative;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    padding-left: 1.5rem;
+  }
+  /* Ligne verticale dégradée reliant les étapes */
+  .pipeline__steps::before {
+    content: "";
+    position: absolute;
+    left: 4px;
+    top: 10px;
+    bottom: 10px;
+    width: 2px;
+    background: var(--gradient-accent);
+  }
+  .pipeline-step {
+    position: relative;
+    display: flex;
+    align-items: baseline;
+    gap: 0.9rem;
+    font-size: var(--fs-body);
+  }
+  .pipeline-step__dot {
+    position: absolute;
+    left: -1.5rem;
+    top: 0.55em;
+  }
+}
+
+@media (max-width: 480px) {
+  .brand__name { display: none; }
+  .stats { grid-template-columns: 1fr; gap: 1.25rem; }
+  .hero__meta { gap: 1.25rem; }
+  .site-footer__inner { flex-direction: column; align-items: flex-start; }
+}
+
+/* Pas de curseur custom sur écran tactile — géré aussi en JS */
+@media (hover: none), (pointer: coarse) {
+  .cursor { display: none !important; }
+  html, html a, html button { cursor: auto; }
+}

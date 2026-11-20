@@ -1,0 +1,21 @@
+# Artefacts de test navigateur (Playwright)
+.playwright-mcp/
+
+# Python (script de détourage)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Dépendances JS éventuelles
+node_modules/
+
+# Système
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Éditeurs
+.vscode/
+.idea/
+*.swp
