@@ -73,6 +73,44 @@
   }
 
   /* ==========================================================
+     1 bis. DÉCOUPAGE DU NOM EN LETTRES
+     Pour la séquence d'entrée. Le texte reste écrit en clair
+     dans le HTML : sans JavaScript, le nom s'affiche normalement.
+     ========================================================== */
+  function splitName() {
+    var lines = document.querySelectorAll("[data-split]");
+    var index = 0;   // cascade continue d'une ligne à l'autre
+
+    Array.prototype.forEach.call(lines, function (line) {
+      var text = line.textContent.trim();
+      var frag = document.createDocumentFragment();
+
+      /* Array.from découpe correctement les caractères accentués */
+      Array.from(text).forEach(function (ch) {
+        var outer = document.createElement("span");
+        outer.style.setProperty("--i", index++);
+
+        if (ch === " ") {
+          outer.className = "char char--space";
+          outer.innerHTML = "&nbsp;";
+          frag.appendChild(outer);
+          return;
+        }
+
+        outer.className = "char";
+        var inner = document.createElement("span");
+        inner.className = "char__in";
+        inner.textContent = ch;
+        outer.appendChild(inner);
+        frag.appendChild(outer);
+      });
+
+      line.textContent = "";
+      line.appendChild(frag);
+    });
+  }
+
+  /* ==========================================================
      2. PIPELINE
      Le tracé se dessine une fois, quand la section entre dans
      le viewport. Pas de calcul au démarrage : la mesure de la
@@ -461,6 +499,7 @@
      ========================================================== */
   function boot() {
     initMisc();
+    splitName();
     placeNow();
     setInterval(placeNow, 30000);
 

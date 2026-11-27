@@ -62,3 +62,86 @@ html.js .pipe__trace {
   html.js .overlap { transform: scaleX(1) !important; }
   html.js .nowline { opacity: 1 !important; }
 }
+
+/* ============================================================
+   4. SÉQUENCE D'ENTRÉE
+   Un seul moment orchestré, en haut de page, plutôt que des
+   apparitions éparpillées à chaque section : le nom monte
+   lettre par lettre, l'accroche suit, puis la bande se remplit.
+   On n'anime qu'opacity et transform, donc aucun décalage de
+   mise en page (CLS reste à 0).
+   ============================================================ */
+
+/* Chaque lettre est enveloppée dans un masque ; son contenu
+   monte depuis le bas. Rendu d'un clip-path animé, mais avec un
+   simple translate — composité par le GPU. */
+.char {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  /* compense les jambages que le masque couperait */
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
+}
+.char--space { overflow: visible; }
+
+html.js .char__in {
+  display: inline-block;
+  transform: translateY(105%);
+}
+html.js body.is-ready .char__in {
+  transform: translateY(0);
+  transition: transform 820ms var(--ease);
+  transition-delay: calc(var(--i, 0) * 26ms);
+}
+
+/* L'accroche et la bande suivent le nom */
+html.js .intro__lede,
+html.js .band__head,
+html.js .row__city,
+html.js .row__total,
+html.js .band__note { opacity: 0; }
+
+html.js body.is-ready .intro__lede,
+html.js body.is-ready .band__head,
+html.js body.is-ready .row__city,
+html.js body.is-ready .row__total,
+html.js body.is-ready .band__note {
+  opacity: 1;
+  transition: opacity 700ms var(--ease);
+}
+html.js body.is-ready .intro__lede { transition-delay: 420ms; }
+html.js body.is-ready .band__head  { transition-delay: 560ms; }
+html.js body.is-ready .row__city,
+html.js body.is-ready .row__total  { transition-delay: 640ms; }
+html.js body.is-ready .band__note  { transition-delay: 900ms; }
+
+/* Les barres de recouvrement partent après les libellés */
+html.js .overlap { transition-delay: calc(700ms + var(--i, 0) * 110ms); }
+
+/* ------------------------------------------------------------
+   5. Pouls du repère « maintenant »
+   Il affiche une donnée vivante : le petit point respire pour
+   le dire, discrètement.
+   ------------------------------------------------------------ */
+@keyframes now-pulse {
+  0%, 100% { transform: scale(1);   opacity: 1; }
+  50%      { transform: scale(1.5); opacity: 0.55; }
+}
+html.js .nowline::after {
+  animation: now-pulse 2.8s var(--ease) infinite;
+  animation-delay: 1.8s;
+}
+
+/* ------------------------------------------------------------
+   6. prefers-reduced-motion — tout est neutralisé
+   ------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  html.js .char__in { transform: none !important; }
+  html.js .intro__lede,
+  html.js .band__head,
+  html.js .row__city,
+  html.js .row__total,
+  html.js .band__note { opacity: 1 !important; }
+  html.js .nowline::after { animation: none !important; }
+}
