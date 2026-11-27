@@ -1328,6 +1328,32 @@ html.js body.menu-open { overflow: hidden; }
 }
 a.contact__channel-value:hover { color: var(--accent-cyan); }
 
+/* Fuseau horaire : information décisive pour un recruteur en
+   remote, pas une décoration. */
+.contact__tz {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 100px;
+  font-size: var(--fs-micro);
+  color: var(--color-text-muted);
+  vertical-align: middle;
+}
+
+.cv-link {
+  margin-top: 2rem;
+  align-self: flex-start;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding-block: 0.85rem;
+}
+.cv-link__meta {
+  font-size: var(--fs-micro);
+  font-weight: 400;
+  opacity: 0.7;
+}
+
 .contact__form {
   display: flex;
   flex-direction: column;
