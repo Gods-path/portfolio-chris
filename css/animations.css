@@ -1,215 +1,57 @@
 /* ============================================================
    PORTFOLIO — Chris Dylan Kemdjeu
-   animations.css — keyframes et états d'animation
+   animations.css
 
-   RÈGLE ABSOLUE : on n'anime que `transform` et `opacity`.
-   Aucune animation sur width / height / top / left / margin,
-   afin de rester sur le compositeur GPU et tenir les 60fps.
+   Budget de mouvement volontairement minuscule.
 
-   SOMMAIRE
-     1. Keyframes
-     2. Préloader
-     3. Hero — titre lettre par lettre
-     4. Hero — apparition en cascade
-     5. Hero — halo & détails
-     6. Scroll reveal (socle, piloté à l'étape 3)
-     7. prefers-reduced-motion
+   La version précédente du site animait 49 blocs à l'entrée dans
+   le viewport, plus un préloader, un curseur personnalisé et un
+   tilt 3D sur chaque carte. Pour un recruteur qui accorde trente
+   secondes à la page, chacun de ces effets retarde la lecture
+   sans rien prouver.
+
+   Il reste deux mouvements, chacun porteur d'information :
+     1. la bande de fuseaux se remplit au chargement — on voit
+        littéralement les heures partagées apparaître ;
+     2. le pipeline se dessine à l'entrée de sa section — il
+        montre un flux, donc il se parcourt.
+
+   Comme partout, on n'anime que transform et opacity.
    ============================================================ */
 
-/* ============================================================
-   1. KEYFRAMES
-   ============================================================ */
+/* ------------------------------------------------------------
+   1. Bande de fuseaux
+   ------------------------------------------------------------ */
+html.js .overlap {
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 900ms var(--ease);
+  transition-delay: calc(var(--i, 0) * 110ms);
+}
+html.js body.is-ready .overlap { transform: scaleX(1); }
 
-/* Dérive lente des deux couches du halo */
-@keyframes halo-drift-a {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50%      { transform: translate3d(4%, -5%, 0) scale(1.12); }
-}
-@keyframes halo-drift-b {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1.06); }
-  50%      { transform: translate3d(-5%, 4%, 0) scale(0.92); }
-}
-
-/* Onde du point « disponible » */
-@keyframes ping {
-  0%   { transform: scale(1);   opacity: 0.7; }
-  70%  { transform: scale(2.6); opacity: 0; }
-  100% { transform: scale(2.6); opacity: 0; }
-}
-
-/* Trait de l'indicateur de scroll qui descend en boucle */
-@keyframes scroll-hint {
-  0%   { transform: scaleY(0);   transform-origin: top; }
-  45%  { transform: scaleY(1);   transform-origin: top; }
-  55%  { transform: scaleY(1);   transform-origin: bottom; }
-  100% { transform: scaleY(0);   transform-origin: bottom; }
-}
-
-/* Respiration discrète du cadre photo */
-@keyframes frame-float {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  50%      { transform: translate3d(0, -10px, 0); }
-}
-
-/* ============================================================
-   2. PRÉLOADER
-   Le contenu s'efface, puis le rideau se lève (translateY).
-   ============================================================ */
-html.js .preloader__inner {
-  opacity: 1;
-  transition: opacity var(--dur-fast) var(--ease);
-}
-html.js .preloader.is-done .preloader__inner { opacity: 0; }
-
-/* ============================================================
-   3. HERO — TITRE LETTRE PAR LETTRE
-   Technique : chaque lettre est enveloppée dans un masque
-   (.char, overflow hidden) et son contenu (.char__in) monte
-   depuis le bas. On obtient le rendu d'un clip-path animé, mais
-   en n'animant qu'un `transform` — donc composité par le GPU.
-   ============================================================ */
-.char {
-  display: inline-block;
-  overflow: hidden;              /* le masque de révélation */
-  vertical-align: bottom;
-  /* compense les jambages (p, g, j) que le masque couperait */
-  padding-bottom: 0.14em;
-  margin-bottom: -0.14em;
-}
-.char--space { overflow: visible; }
-
-html.js .char__in {
-  display: inline-block;
-  transform: translateY(110%);
-}
-
-html.js body.is-ready .char__in {
-  transform: translateY(0);
-  transition: transform var(--dur-slow) var(--ease);
-  /* cascade : --i est posé sur chaque .char par main.js */
-  transition-delay: calc(var(--i, 0) * 34ms);
-}
-
-/* Dégradé continu sur la ligne d'accent.
-   Une fois le titre découpé, chaque lettre porte le dégradé avec
-   un décalage (--gx) et une largeur (--gw) calculés par main.js,
-   pour que la rampe cyan→violet traverse le mot sans rupture. */
-.hero__title-line--accent.is-split {
-  background: none;
-  color: var(--color-text);
-}
-.hero__title-line--accent.is-split .char__in {
-  background-image: var(--gradient-accent);
-  background-repeat: no-repeat;
-  background-size: var(--gw, 100%) 100%;
-  background-position: calc(-1 * var(--gx, 0px)) 0;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-/* ============================================================
-   4. HERO — APPARITION EN CASCADE
-   Les blocs du hero montent légèrement une fois le préloader
-   terminé. Les délais sont explicites (le CSS ne sait pas lire
-   un data-attribute comme un nombre).
-   ============================================================ */
-html.js [data-hero] {
+html.js .nowline {
   opacity: 0;
-  transform: translateY(24px);
+  transition: opacity 500ms var(--ease) 1200ms;
 }
-html.js body.is-ready [data-hero] {
-  opacity: 1;
-  transform: translateY(0);
-  transition: opacity var(--dur-slow) var(--ease),
-              transform var(--dur-slow) var(--ease);
-}
-html.js body.is-ready [data-hero="1"] { transition-delay: 120ms; }
-html.js body.is-ready [data-hero="2"] { transition-delay: 220ms; }
-html.js body.is-ready [data-hero="3"] { transition-delay: 320ms; }
-html.js body.is-ready [data-hero="4"] { transition-delay: 420ms; }
-html.js body.is-ready [data-hero="5"] { transition-delay: 520ms; }
-html.js body.is-ready [data-hero="6"] { transition-delay: 640ms; }
+html.js body.is-ready .nowline { opacity: 1; }
 
-/* ============================================================
-   5. HERO — HALO & DÉTAILS
-   ============================================================ */
-.hero__halo-layer--a { animation: halo-drift-a 16s var(--ease) infinite; }
-.hero__halo-layer--b { animation: halo-drift-b 21s var(--ease) infinite; }
-
-/* Onde autour du point de disponibilité */
-.hero__status-dot { position: relative; }
-.hero__status-dot::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: var(--accent-cyan);
-  animation: ping 2.6s var(--ease) infinite;
+/* ------------------------------------------------------------
+   2. Pipeline
+   Le tracé est masqué par stroke-dasharray puis révélé. Les
+   valeurs sont posées en JS, après mesure de la longueur réelle.
+   ------------------------------------------------------------ */
+html.js .pipe__trace {
+  transition: stroke-dashoffset 1800ms var(--ease);
 }
 
-/* Trait de l'indicateur « Défiler » */
-.hero__scroll-line { animation: scroll-hint 2.8s var(--ease) infinite; }
-
-/* Flottement de la silhouette (sous le parallaxe, qui agit sur le
-   wrapper parent — les deux transforms ne se marchent pas dessus) */
-.hero__photo { animation: frame-float 7s var(--ease) infinite; }
-
-/* ============================================================
-   6. SCROLL REVEAL
-   Chaque élément .reveal monte et s'estompe à l'entrée dans le
-   viewport (IntersectionObserver dans main.js). Dans un
-   conteneur [data-stagger], main.js pose un --i croissant sur
-   les enfants pour décaler leur apparition.
-
-   L'état masqué n'existe que si JS est actif (html.js) : sans
-   JS, tout le contenu reste visible.
-   ============================================================ */
-html.js .reveal {
-  opacity: 0;
-  transform: translateY(28px);
-}
-
-html.js .reveal.is-visible {
-  opacity: 1;
-  transform: translateY(0);
-  transition: opacity var(--dur-slow) var(--ease),
-              transform var(--dur-slow) var(--ease);
-  transition-delay: calc(var(--i, 0) * 90ms);
-}
-
-/* Une fois l'animation jouée, on libère la couche GPU */
-html.js .reveal.is-settled { will-change: auto; }
-
-/* ============================================================
-   6 bis. MARQUEE
-   Le défilement est piloté en JS (translate3d dans la boucle
-   rAF partagée) plutôt qu'en @keyframes : cela permet de
-   ralentir progressivement au survol au lieu de couper net.
-   ============================================================ */
-.marquee__track { transform: translate3d(0, 0, 0); }
-
-/* ============================================================
-   6 ter. TIMELINE
-   Le rail dégradé se remplit en scaleY au fil du scroll.
-   ============================================================ */
-.timeline__marker {
-  transform: scale(1);
-  transition: border-color var(--dur-mid) var(--ease),
-              transform var(--dur-mid) var(--ease);
-}
-.timeline__item.is-reached .timeline__marker { transform: scale(1.15); }
-
-/* ============================================================
-   7. prefers-reduced-motion
-   On neutralise tout ce qui n'est pas essentiel : plus de
-   cascade, plus de boucles, plus de rideau animé. Le contenu
-   reste immédiatement lisible.
-   ============================================================ */
+/* ------------------------------------------------------------
+   3. prefers-reduced-motion
+   Rien n'est masqué au départ : on neutralise seulement le
+   mouvement. Le contenu reste intégralement lisible.
+   ------------------------------------------------------------ */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  *, *::before, *::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
@@ -217,20 +59,6 @@ html.js .reveal.is-settled { will-change: auto; }
     scroll-behavior: auto !important;
   }
 
-  /* Les états de départ sont annulés : rien n'est masqué */
-  html.js [data-hero],
-  html.js .char__in,
-  html.js .reveal {
-    opacity: 1 !important;
-    transform: none !important;
-  }
-
-  /* Le rail de la timeline reste rempli, sans animation */
-  .timeline__fill { transform: scaleY(1) !important; }
-
-  .hero__halo-layer--a,
-  .hero__halo-layer--b,
-  .hero__status-dot::after,
-  .hero__scroll-line,
-  .hero__photo { animation: none !important; }
+  html.js .overlap { transform: scaleX(1) !important; }
+  html.js .nowline { opacity: 1 !important; }
 }
