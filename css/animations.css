@@ -81,7 +81,6 @@ html.js .preloader.is-done .preloader__inner { opacity: 0; }
 html.js .char__in {
   display: inline-block;
   transform: translateY(110%);
-  will-change: transform;
 }
 
 html.js body.is-ready .char__in {
@@ -169,7 +168,6 @@ html.js body.is-ready [data-hero="6"] { transition-delay: 640ms; }
 html.js .reveal {
   opacity: 0;
   transform: translateY(28px);
-  will-change: transform, opacity;
 }
 
 html.js .reveal.is-visible {

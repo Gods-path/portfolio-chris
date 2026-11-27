@@ -43,6 +43,7 @@
   /* --- Accents : dégradé cyan → violet --- */
   --accent-cyan:   #22D3EE;
   --accent-violet: #8B5CF6;
+  --color-error:   #F87171;   /* contraste 7.1:1 sur le fond — AAA */
   --gradient-accent: linear-gradient(120deg, var(--accent-cyan), var(--accent-violet));
 
   /* --- Typographie --- */
@@ -122,6 +123,10 @@ body::before {
 
 img, svg { display: block; max-width: 100%; }
 img { height: auto; }
+
+/* <picture> ne doit pas s'intercaler dans les mises en page flex :
+   l'<img> reste l'élément positionné. */
+picture { display: contents; }
 a { color: inherit; text-decoration: none; }
 ul, ol { list-style: none; }
 button, input, textarea { font: inherit; color: inherit; }
@@ -280,7 +285,6 @@ strong { color: var(--color-text); font-weight: 600; }
   width: 18px;
   height: 18px;
   flex: none;
-  will-change: transform;
   transition: transform var(--dur-fast) var(--ease);
 }
 .tech-icon__base {
@@ -534,6 +538,14 @@ html.has-cursor.cursor-grow .cursor__ring {
   transition: transform var(--dur-fast) var(--ease),
               opacity var(--dur-fast) var(--ease);
 }
+/* Les deux barres se croisent en X à l'ouverture.
+   Le décalage de 3.5px correspond à la demi-hauteur + le gap. */
+.nav-toggle.is-open span:first-child {
+  transform: translateY(3.5px) rotate(45deg);
+}
+.nav-toggle.is-open span:last-child {
+  transform: translateY(-3.5px) rotate(-45deg);
+}
 
 /* Menu mobile plein écran */
 .mobile-nav {
@@ -547,6 +559,16 @@ html.has-cursor.cursor-grow .cursor__ring {
   -webkit-backdrop-filter: blur(18px);
 }
 .mobile-nav[hidden] { display: none; }
+
+/* Ouverture : fondu + léger glissement. La classe .is-open est
+   posée par main.js une frame après le retrait de [hidden], sans
+   quoi la transition ne se déclencherait pas. */
+.mobile-nav {
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+.mobile-nav.is-open { opacity: 1; }
+
 .mobile-nav__list {
   display: flex;
   flex-direction: column;
@@ -554,12 +576,26 @@ html.has-cursor.cursor-grow .cursor__ring {
   gap: 1.25rem;
 }
 .mobile-nav__link {
+  display: inline-block;
   font-family: var(--font-display);
   font-size: clamp(1.75rem, 8vw, 2.75rem);
   letter-spacing: -0.02em;
-  transition: color var(--dur-fast) var(--ease);
+  opacity: 0;
+  transform: translateY(18px);
+  transition: color var(--dur-fast) var(--ease),
+              opacity var(--dur-mid) var(--ease),
+              transform var(--dur-mid) var(--ease);
 }
-.mobile-nav__link:hover { color: var(--accent-cyan); }
+.mobile-nav.is-open .mobile-nav__link {
+  opacity: 1;
+  transform: translateY(0);
+  transition-delay: calc(var(--i, 0) * 55ms);
+}
+.mobile-nav__link:hover,
+.mobile-nav__link:focus-visible { color: var(--accent-cyan); }
+
+/* Scroll bloqué derrière le menu ouvert */
+html.js body.menu-open { overflow: hidden; }
 
 /* ============================================================
    10. HERO
@@ -671,22 +707,38 @@ html.has-cursor.cursor-grow .cursor__ring {
   position: absolute;
   inset: 0;
   margin: auto;
-  width: min(115%, 520px);
+  width: min(135%, 600px);
   aspect-ratio: 1;
   pointer-events: none;
 }
+/* Pas de `filter: blur()` ici : il forcerait le navigateur à
+   re-rasteriser deux surfaces de 520px à chaque frame d'une
+   animation infinie (mesuré : l'essentiel du coût de rendu de la
+   page). Le flou est obtenu par des arrêts de dégradé étalés,
+   qui ne coûtent rien une fois la couche peinte. */
+/* `closest-side` garantit que le dégradé atteint la transparence
+   AVANT le bord de la boîte : sans cela le border-radius découpait
+   un disque net. Le décalage des deux halos se fait par `inset`,
+   pas par la position du dégradé, pour que le cercle reste entier. */
 .hero__halo-layer {
   position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  filter: blur(42px);
   will-change: transform;
 }
 .hero__halo-layer--a {
-  background: radial-gradient(circle at 36% 34%, rgba(34, 211, 238, 0.55), transparent 62%);
+  inset: 0 10% 8% 0;
+  background: radial-gradient(circle closest-side,
+    rgba(34, 211, 238, 0.70) 0%,
+    rgba(34, 211, 238, 0.38) 34%,
+    rgba(34, 211, 238, 0.14) 58%,
+    transparent 84%);
 }
 .hero__halo-layer--b {
-  background: radial-gradient(circle at 66% 62%, rgba(139, 92, 246, 0.60), transparent 64%);
+  inset: 8% 0 0 10%;
+  background: radial-gradient(circle closest-side,
+    rgba(139, 92, 246, 0.78) 0%,
+    rgba(139, 92, 246, 0.42) 36%,
+    rgba(139, 92, 246, 0.15) 60%,
+    transparent 85%);
 }
 
 .hero__photo-wrap {
@@ -820,7 +872,6 @@ html.has-cursor.cursor-grow .cursor__ring {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   padding: clamp(1.5rem, 3vw, 2.25rem);
-  will-change: transform;
   transition: border-color var(--dur-fast) var(--ease),
               transform var(--dur-fast) var(--ease);
 }
@@ -1313,11 +1364,25 @@ a.contact__channel-value:hover { color: var(--accent-cyan); }
   resize: vertical;
   min-height: 120px;
 }
+
+/* Champ en erreur — on ne se repose pas sur la seule couleur :
+   le message texte porte l'information. */
+.field__input[aria-invalid="true"] {
+  border-color: var(--color-error);
+}
+.field__error {
+  font-size: var(--fs-small);
+  color: var(--color-error);
+  min-height: 0;
+}
+.field__error:empty { display: none; }
+
 .contact__form-note {
   font-size: var(--fs-small);
   color: var(--accent-cyan);
   min-height: 1.25rem;
 }
+.contact__form-note--error { color: var(--color-error); }
 
 /* ============================================================
    18. FOOTER
@@ -1412,7 +1477,15 @@ a.contact__channel-value:hover { color: var(--accent-cyan); }
 }
 
 @media (max-width: 480px) {
-  .brand__name { display: none; }
+  /* Masqué visuellement, mais conservé pour les lecteurs d'écran :
+     `display: none` laisserait le lien de marque sans nom. */
+  .brand__name {
+    position: absolute;
+    width: 1px; height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .stats { grid-template-columns: 1fr; gap: 1.25rem; }
   .hero__meta { gap: 1.25rem; }
   .site-footer__inner { flex-direction: column; align-items: flex-start; }

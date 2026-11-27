@@ -22,7 +22,18 @@
   <!-- Polices : Space Grotesk (display) + Inter (corps) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- Chargement non bloquant : la feuille est récupérée avec le média
+       « print » (donc sans bloquer le rendu), puis réaffectée à « all »
+       une fois chargée. Le <noscript> couvre le cas sans JavaScript.
+       `display=swap` évite le texte invisible pendant le chargement. -->
+  <link rel="preload" as="style"
+        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null;"
+        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" />
+  <noscript>
+    <link rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" />
+  </noscript>
 
   <!-- Feuilles de style -->
   <link rel="stylesheet" href="css/style.css" />
@@ -104,8 +115,12 @@
   ============================================================ -->
   <header class="site-header" id="siteHeader">
     <div class="shell site-header__inner">
-      <a href="#hero" class="brand" data-cursor="grow" aria-label="Chris Dylan Kemdjeu — retour en haut">
-        <span class="brand__mark">CK</span>
+      <!-- Pas d'aria-label ici : il remplacerait le texte visible et
+           casserait la commande vocale. Les initiales sont décoratives
+           (aria-hidden), le nom porte seul le nom accessible — et il
+           reste dans l'arbre d'accessibilité même masqué en 360px. -->
+      <a href="#hero" class="brand" data-cursor="grow">
+        <span class="brand__mark" aria-hidden="true">CK</span>
         <span class="brand__name">Chris&nbsp;Dylan&nbsp;Kemdjeu</span>
       </a>
 
@@ -198,12 +213,21 @@
           </div>
 
           <div class="hero__photo-wrap" data-parallax="18">
-            <img
-              src="assets/images/chris-cutout.png"
-              alt="Chris Dylan Kemdjeu, ingénieur Cloud et DevOps"
-              class="hero__photo"
-              width="420" height="1092"
-              loading="eager" fetchpriority="high" decoding="async" />
+            <!-- WebP (67 Ko) avec repli PNG (488 Ko) pour les
+                 navigateurs qui ne le gèrent pas -->
+            <picture>
+              <source
+                type="image/webp"
+                srcset="assets/images/chris-cutout-280.webp 280w,
+                        assets/images/chris-cutout-420.webp 420w"
+                sizes="(max-width: 860px) 160px, 250px" />
+              <img
+                src="assets/images/chris-cutout.png"
+                alt="Chris Dylan Kemdjeu, ingénieur Cloud et DevOps"
+                class="hero__photo"
+                width="420" height="1092"
+                loading="eager" fetchpriority="high" decoding="async" />
+            </picture>
             <span class="hero__badge">Petrus Cloud</span>
           </div>
         </div>
@@ -223,12 +247,19 @@
       <div class="shell about__grid">
 
         <div class="about__media reveal">
-          <img
-            src="assets/images/chris-profile.jpeg"
-            alt="Chris Dylan Kemdjeu en contexte professionnel"
-            class="about__photo"
-            width="560" height="700"
-            loading="lazy" decoding="async" />
+          <picture>
+            <source
+              type="image/webp"
+              srcset="assets/images/chris-profile-460.webp 460w,
+                      assets/images/chris-profile-920.webp 920w"
+              sizes="(max-width: 860px) 90vw, 460px" />
+            <img
+              src="assets/images/chris-profile.jpeg"
+              alt="Chris Dylan Kemdjeu en contexte professionnel"
+              class="about__photo"
+              width="920" height="883"
+              loading="lazy" decoding="async" />
+          </picture>
         </div>
 
         <div class="about__body">
@@ -803,15 +834,21 @@
         <form class="contact__form reveal" id="contactForm" novalidate>
           <div class="field">
             <label for="name" class="field__label">Nom</label>
-            <input type="text" id="name" name="name" class="field__input" autocomplete="name" required />
+            <input type="text" id="name" name="name" class="field__input"
+                   autocomplete="name" required aria-describedby="nameError" />
+            <p class="field__error" id="nameError"></p>
           </div>
           <div class="field">
             <label for="email" class="field__label">Email</label>
-            <input type="email" id="email" name="email" class="field__input" autocomplete="email" required />
+            <input type="email" id="email" name="email" class="field__input"
+                   autocomplete="email" required aria-describedby="emailError" />
+            <p class="field__error" id="emailError"></p>
           </div>
           <div class="field">
             <label for="message" class="field__label">Message</label>
-            <textarea id="message" name="message" class="field__input field__input--area" rows="5" required></textarea>
+            <textarea id="message" name="message" class="field__input field__input--area"
+                      rows="5" required aria-describedby="messageError"></textarea>
+            <p class="field__error" id="messageError"></p>
           </div>
           <button type="submit" class="btn btn--primary btn--block" data-cursor="grow">Envoyer le message</button>
           <p class="contact__form-note" id="formNote" role="status" aria-live="polite"></p>

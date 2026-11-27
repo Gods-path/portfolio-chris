@@ -16,9 +16,9 @@
     10. Timeline qui se remplit au scroll
     11. Pipeline CI/CD dessiné au scroll
     12. Cartes projets en tilt 3D
-
-   À venir :
-     Étape 5 — menu mobile, formulaire, optimisations
+    13. Menu mobile (clavier + piège à focus)
+    14. Navigation active au scroll
+    15. Formulaire de contact (validation + mailto)
    ============================================================ */
 
 (function () {
@@ -38,20 +38,38 @@
   /* Pointeur fin (souris) — conditionne curseur custom et parallaxe */
   var FINE_POINTER = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
+  /* Boucle d'animation partagée, à l'arrêt par défaut.
+
+     Une boucle qui tourne en continu empêche le thread principal
+     d'être jamais inactif : le navigateur ne considère alors plus
+     la page comme « interactive », et la moindre interaction se
+     retrouve derrière une frame de travail. On ne tourne donc que
+     tant qu'au moins une tâche en a besoin.
+
+     Chaque tâche renvoie `true` si elle veut une frame de plus.
+     Quand toutes renvoient autre chose, la boucle s'arrête ; un
+     événement (souris, scroll, entrée dans le viewport) la
+     réveille via wake(). */
   var rafTasks = [];
   var rafRunning = false;
 
   function addTask(fn) {
     rafTasks.push(fn);
-    if (!rafRunning) {
-      rafRunning = true;
-      requestAnimationFrame(runTasks);
-    }
+  }
+
+  function wake() {
+    if (rafRunning) return;
+    rafRunning = true;
+    requestAnimationFrame(runTasks);
   }
 
   function runTasks() {
-    for (var i = 0; i < rafTasks.length; i++) rafTasks[i]();
-    requestAnimationFrame(runTasks);
+    var active = false;
+    for (var i = 0; i < rafTasks.length; i++) {
+      if (rafTasks[i]() === true) active = true;
+    }
+    if (active) requestAnimationFrame(runTasks);
+    else rafRunning = false;
   }
 
   /* Interpolation linéaire : rapproche `current` de `target` */
@@ -115,7 +133,7 @@
     }
 
     function tick() {
-      if (finished) return;
+      if (finished) return false;
 
       var elapsed = performance.now() - started;
       var timeBased = Math.min(92, (elapsed / MIN_DURATION) * 100);
@@ -125,10 +143,12 @@
       if (target === 100 && 100 - shown < 0.5) shown = 100;
 
       render(shown);
-      if (shown >= 100) finish();
+      if (shown >= 100) { finish(); return false; }
+      return true;                     /* encore du travail */
     }
 
     addTask(tick);
+    wake();
 
     /* Filet de sécurité : quoi qu'il arrive, on ne bloque jamais
        la page plus de 6 secondes. */
@@ -228,6 +248,7 @@
         dotY = ringY = mouseY;
         root.classList.add("cursor-active");
       }
+      wake();
     }, { passive: true });
 
     /* On masque le curseur quand la souris quitte la fenêtre */
@@ -241,6 +262,7 @@
       if (e.target.closest && e.target.closest(GROW_SELECTOR)) {
         scaleTarget = 1.9;
         root.classList.add("cursor-grow");
+        wake();
       }
     });
 
@@ -248,10 +270,13 @@
       if (e.target.closest && e.target.closest(GROW_SELECTOR)) {
         scaleTarget = 1;
         root.classList.remove("cursor-grow");
+        wake();
       }
     });
 
     addTask(function () {
+      if (!awake) return false;
+
       dotX = lerp(dotX, mouseX, 0.35);
       dotY = lerp(dotY, mouseY, 0.35);
       ringX = lerp(ringX, mouseX, 0.14);
@@ -260,6 +285,11 @@
 
       dot.style.transform = "translate3d(" + dotX + "px," + dotY + "px,0)";
       ring.style.transform = "translate3d(" + ringX + "px," + ringY + "px,0) scale(" + scale + ")";
+
+      /* On s'arrête dès que l'anneau a rattrapé la souris */
+      return Math.abs(ringX - mouseX) > 0.1 ||
+             Math.abs(ringY - mouseY) > 0.1 ||
+             Math.abs(scale - scaleTarget) > 0.001;
     });
   }
 
@@ -281,15 +311,17 @@
       /* -1 → 1 depuis le centre de la fenêtre */
       targetX = (e.clientX / window.innerWidth) * 2 - 1;
       targetY = (e.clientY / window.innerHeight) * 2 - 1;
+      wake();
     }, { passive: true });
 
     addTask(function () {
+      /* Sous le seuil de perception : on ne touche pas au DOM et
+         on laisse la boucle s'arrêter. */
+      if (Math.abs(currentX - targetX) < 0.0005 &&
+          Math.abs(currentY - targetY) < 0.0005) return false;
+
       currentX = lerp(currentX, targetX, 0.06);
       currentY = lerp(currentY, targetY, 0.06);
-
-      /* Sous le seuil de perception, on ne touche pas au DOM */
-      if (Math.abs(currentX - targetX) < 0.0005 &&
-          Math.abs(currentY - targetY) < 0.0005) return;
 
       Array.prototype.forEach.call(nodes, function (node) {
         var amp = parseFloat(node.getAttribute("data-parallax")) || 16;
@@ -297,6 +329,7 @@
         var y = clamp(currentY, -1, 1) * amp * 0.6;
         node.style.transform = "translate3d(" + x + "px," + y + "px,0)";
       });
+      return true;
     });
   }
 
@@ -445,14 +478,23 @@
     var group = track.querySelector(".marquee__group");
     if (!group) return;
 
-    var groupWidth = group.offsetWidth;
-    if (!groupWidth) return;
+    var groupWidth = 0;
+    var cloned = false;
 
-    /* On duplique le groupe jusqu'à couvrir deux fois la largeur
-       visible : la boucle n'a alors jamais de trou. */
-    var copies = Math.ceil((wrap.offsetWidth * 2) / groupWidth) + 1;
-    for (var i = 1; i < copies; i++) {
-      track.appendChild(group.cloneNode(true));
+    /* Le clonage force une mesure de mise en page : on le repousse
+       au moment où le marquee approche, plutôt qu'au démarrage. */
+    function buildClones() {
+      if (cloned) return;
+      groupWidth = group.offsetWidth;
+      if (!groupWidth) return;
+      cloned = true;
+
+      /* On duplique le groupe jusqu'à couvrir deux fois la largeur
+         visible : la boucle n'a alors jamais de trou. */
+      var copies = Math.ceil((wrap.offsetWidth * 2) / groupWidth) + 1;
+      for (var i = 1; i < copies; i++) {
+        track.appendChild(group.cloneNode(true));
+      }
     }
 
     var SPEED_NORMAL = 55;   // px/seconde
@@ -465,6 +507,20 @@
     wrap.addEventListener("pointerenter", function () { speedTarget = SPEED_HOVER; });
     wrap.addEventListener("pointerleave", function () { speedTarget = SPEED_NORMAL; });
 
+    /* Le marquee ne défile que lorsqu'il est à l'écran : sinon il
+       maintiendrait la boucle d'animation en vie sur toute la page,
+       pour rien. */
+    var onScreen = false;
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (entries) {
+        onScreen = entries[0].isIntersecting;
+        if (onScreen) { buildClones(); last = performance.now(); wake(); }
+      }, { rootMargin: "120px 0px" }).observe(wrap);
+    } else {
+      buildClones();
+      onScreen = true;
+    }
+
     /* La largeur du groupe change si les polices ou la fenêtre
        bougent : on la remesure. */
     function remeasure() { groupWidth = group.offsetWidth || groupWidth; }
@@ -472,6 +528,8 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(remeasure);
 
     addTask(function () {
+      if (!onScreen || !groupWidth) return false;
+
       var now = performance.now();
       var dt = Math.min(50, now - last) / 1000;   // borne les gros écarts
       last = now;
@@ -481,6 +539,7 @@
       if (offset <= -groupWidth) offset += groupWidth;
 
       track.style.transform = "translate3d(" + offset + "px,0,0)";
+      return true;
     });
   }
 
@@ -557,26 +616,35 @@
 
     /* Pour chaque étape, on cherche à quelle fraction du tracé elle
        se situe : on échantillonne la courbe et on garde le point le
-       plus proche du centre du nœud. */
-    var thresholds = [];
-    var SAMPLES = 300;
-    Array.prototype.forEach.call(nodes, function (node) {
-      var cx = parseFloat(node.getAttribute("data-x"));
-      var cy = parseFloat(node.getAttribute("data-y"));
-      var best = 0;
-      var bestDist = Infinity;
+       plus proche du centre du nœud.
 
-      for (var i = 0; i <= SAMPLES; i++) {
-        var at = (i / SAMPLES) * length;
-        var p = trace.getPointAtLength(at);
-        var dist = (p.x - cx) * (p.x - cx) + (p.y - cy) * (p.y - cy);
-        if (dist < bestDist) {
-          bestDist = dist;
-          best = i / SAMPLES;
+       64 échantillons suffisent : le tracé fait ~990 px, soit une
+       précision de ~15 px, très en deçà du rayon d'un nœud (26 px).
+       À 300 échantillons le calcul coûtait 1 500 appels
+       getPointAtLength() bloquant le démarrage de la page. */
+    var thresholds = null;
+    var SAMPLES = 64;
+
+    function computeThresholds() {
+      thresholds = [];
+      Array.prototype.forEach.call(nodes, function (node) {
+        var cx = parseFloat(node.getAttribute("data-x"));
+        var cy = parseFloat(node.getAttribute("data-y"));
+        var best = 0;
+        var bestDist = Infinity;
+
+        for (var i = 0; i <= SAMPLES; i++) {
+          var at = (i / SAMPLES) * length;
+          var p = trace.getPointAtLength(at);
+          var dist = (p.x - cx) * (p.x - cx) + (p.y - cy) * (p.y - cy);
+          if (dist < bestDist) {
+            bestDist = dist;
+            best = i / SAMPLES;
+          }
         }
-      }
-      thresholds.push(best);
-    });
+        thresholds.push(best);
+      });
+    }
 
     var ticking = false;
 
@@ -616,9 +684,26 @@
       requestAnimationFrame(update);
     }
 
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
-    update();
+    /* Rien de tout cela n'est utile tant que la section est loin :
+       on n'attache le scroll et on ne calcule les seuils qu'à son
+       approche, pour ne pas alourdir le démarrage de la page. */
+    function activate() {
+      computeThresholds();
+      window.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("resize", onScroll, { passive: true });
+      update();
+    }
+
+    if ("IntersectionObserver" in window) {
+      var io = new IntersectionObserver(function (entries) {
+        if (!entries[0].isIntersecting) return;
+        io.disconnect();
+        activate();
+      }, { rootMargin: "300px 0px" });
+      io.observe(stage);
+    } else {
+      activate();
+    }
   }
 
   /* ==========================================================
@@ -645,10 +730,12 @@
       card.addEventListener("pointerenter", function () {
         box = card.getBoundingClientRect();
         idle = false;
+        wake();
       });
 
       card.addEventListener("pointermove", function (e) {
         if (!box) box = card.getBoundingClientRect();
+        wake();
 
         var px = (e.clientX - box.left) / box.width;    // 0 → 1
         var py = (e.clientY - box.top) / box.height;
@@ -665,9 +752,12 @@
         targetX = 0;
         targetY = 0;
         box = null;
+        wake();
       });
 
       addTask(function () {
+        if (idle) return false;
+
         currentX = lerp(currentX, targetX, 0.12);
         currentY = lerp(currentY, targetY, 0.12);
 
@@ -677,18 +767,268 @@
                       Math.abs(currentY - targetY) < 0.02;
 
         if (settled && targetX === 0 && targetY === 0) {
-          if (!idle) {
-            idle = true;
-            currentX = currentY = 0;
-            card.style.transform = "";
-          }
-          return;
+          idle = true;
+          currentX = currentY = 0;
+          card.style.transform = "";
+          return false;
         }
 
-        idle = false;
         card.style.transform =
           "rotateX(" + currentX + "deg) rotateY(" + currentY + "deg)";
+        return true;
       });
+    });
+  }
+
+  /* ==========================================================
+     13. MENU MOBILE
+     Ouverture/fermeture avec gestion du clavier : Échap ferme,
+     le focus entre dans le menu puis revient au bouton, et Tab
+     reste piégé dans le menu tant qu'il est ouvert.
+     ========================================================== */
+  function initMobileNav() {
+    var toggle = document.getElementById("navToggle");
+    var nav = document.getElementById("mobileNav");
+    if (!toggle || !nav) return;
+
+    var links = nav.querySelectorAll(".mobile-nav__link");
+    var isOpen = false;
+    var closeTimer = null;
+
+    /* Index pour la cascade d'apparition des liens */
+    Array.prototype.forEach.call(links, function (link, i) {
+      link.style.setProperty("--i", i);
+    });
+
+    function setOpen(next) {
+      if (next === isOpen) return;
+      isOpen = next;
+
+      toggle.setAttribute("aria-expanded", String(isOpen));
+      toggle.setAttribute("aria-label", isOpen ? "Fermer le menu" : "Ouvrir le menu");
+      toggle.classList.toggle("is-open", isOpen);
+      document.body.classList.toggle("menu-open", isOpen);
+
+      clearTimeout(closeTimer);
+
+      if (isOpen) {
+        nav.hidden = false;
+        /* Une frame d'écart, sinon la transition ne part pas
+           depuis l'état masqué. */
+        requestAnimationFrame(function () {
+          nav.classList.add("is-open");
+          if (links[0]) links[0].focus();
+        });
+      } else {
+        nav.classList.remove("is-open");
+        closeTimer = setTimeout(function () {
+          if (!isOpen) nav.hidden = true;
+        }, 450);
+        toggle.focus();
+      }
+    }
+
+    toggle.addEventListener("click", function () { setOpen(!isOpen); });
+
+    /* Un clic sur un lien ferme le menu (ancre interne) */
+    Array.prototype.forEach.call(links, function (link) {
+      link.addEventListener("click", function () { setOpen(false); });
+    });
+
+    document.addEventListener("keydown", function (e) {
+      if (!isOpen) return;
+
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setOpen(false);
+        return;
+      }
+
+      /* Piège à focus : Tab boucle sur les liens du menu */
+      if (e.key === "Tab") {
+        var first = links[0];
+        var last = links[links.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    });
+
+    /* Repasser en grand écran avec le menu ouvert le laisserait
+       bloqué : on le referme. */
+    window.addEventListener("resize", function () {
+      if (isOpen && window.innerWidth > 860) setOpen(false);
+    }, { passive: true });
+  }
+
+  /* ==========================================================
+     14. NAVIGATION ACTIVE AU SCROLL
+     ========================================================== */
+  function initActiveNav() {
+    var links = document.querySelectorAll(".nav__link");
+    if (!links.length) return;
+
+    /* On ne garde que les liens pointant vers une section présente */
+    var entries = [];
+    Array.prototype.forEach.call(links, function (link) {
+      var id = (link.getAttribute("href") || "").replace("#", "");
+      var section = id && document.getElementById(id);
+      if (section) entries.push({ id: id, link: link, section: section });
+    });
+    if (!entries.length) return;
+
+    var currentId = null;
+    var ticking = false;
+
+    function update() {
+      ticking = false;
+
+      /* Ligne de lecture, juste sous le header fixe. */
+      var line = 76 + 80;
+      var found = null;
+
+      /* On retient la DERNIÈRE section dont le haut est passé
+         au-dessus de la ligne. Prendre la première section
+         visible donnerait la précédente, car les sections sont
+         hautes et se chevauchent dans le viewport. */
+      for (var i = 0; i < entries.length; i++) {
+        if (entries[i].section.getBoundingClientRect().top <= line) {
+          found = entries[i].id;
+        }
+      }
+
+      /* En bas de page, la dernière section est active même si
+         son haut n'a jamais franchi la ligne (section courte). */
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+        found = entries[entries.length - 1].id;
+      }
+
+      if (found === currentId) return;
+      currentId = found;
+
+      entries.forEach(function (entry) {
+        if (entry.id === currentId) entry.link.setAttribute("aria-current", "true");
+        else entry.link.removeAttribute("aria-current");
+      });
+    }
+
+    function onScroll() {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(update);
+    }
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+    update();
+  }
+
+  /* ==========================================================
+     15. FORMULAIRE DE CONTACT
+     Validation côté client, puis ouverture du client mail avec
+     le message pré-rempli. Il n'y a pas de serveur : le site est
+     statique, donc on passe la main à mailto:.
+     ========================================================== */
+  function initContactForm() {
+    var form = document.getElementById("contactForm");
+    var note = document.getElementById("formNote");
+    if (!form || !note) return;
+
+    var ADDRESS = "chrisdylankemdjeu@gmail.com";
+
+    var fields = [
+      {
+        input: document.getElementById("name"),
+        error: document.getElementById("nameError"),
+        check: function (v) {
+          if (!v) return "Indiquez votre nom.";
+          if (v.length < 2) return "Ce nom semble trop court.";
+          return "";
+        }
+      },
+      {
+        input: document.getElementById("email"),
+        error: document.getElementById("emailError"),
+        check: function (v) {
+          if (!v) return "Indiquez votre email.";
+          /* Volontairement permissif : la validation stricte d'un
+             email se fait en l'envoyant, pas par une expression
+             régulière. On ne bloque que les fautes évidentes. */
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) {
+            return "Cet email ne semble pas valide.";
+          }
+          return "";
+        }
+      },
+      {
+        input: document.getElementById("message"),
+        error: document.getElementById("messageError"),
+        check: function (v) {
+          if (!v) return "Écrivez votre message.";
+          if (v.length < 10) return "Votre message est un peu court.";
+          return "";
+        }
+      }
+    ].filter(function (f) { return f.input && f.error; });
+
+    if (!fields.length) return;
+
+    function validate(field) {
+      var message = field.check(field.input.value.trim());
+      field.error.textContent = message;
+      field.input.setAttribute("aria-invalid", message ? "true" : "false");
+      return !message;
+    }
+
+    /* On ne valide un champ au vol qu'après une première erreur,
+       pour ne pas harceler pendant la saisie initiale. */
+    fields.forEach(function (field) {
+      field.input.addEventListener("blur", function () {
+        if (field.input.getAttribute("aria-invalid") !== null) validate(field);
+      });
+      field.input.addEventListener("input", function () {
+        if (field.input.getAttribute("aria-invalid") === "true") validate(field);
+      });
+    });
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+
+      var firstInvalid = null;
+      fields.forEach(function (field) {
+        if (!validate(field) && !firstInvalid) firstInvalid = field.input;
+      });
+
+      if (firstInvalid) {
+        note.textContent = "Corrigez les champs signalés avant d'envoyer.";
+        note.classList.add("contact__form-note--error");
+        firstInvalid.focus();
+        return;
+      }
+
+      note.classList.remove("contact__form-note--error");
+
+      var name = fields[0].input.value.trim();
+      var email = fields[1].input.value.trim();
+      var body = fields[2].input.value.trim();
+
+      var subject = "Contact portfolio — " + name;
+      var content = body + "\n\n—\n" + name + "\n" + email;
+
+      note.textContent = "Ouverture de votre messagerie…";
+      window.location.href = "mailto:" + ADDRESS +
+        "?subject=" + encodeURIComponent(subject) +
+        "&body=" + encodeURIComponent(content);
+
+      /* Si aucun client mail n'est configuré, rien ne se passe :
+         on donne alors l'adresse en clair. */
+      setTimeout(function () {
+        note.textContent = "Si rien ne s'est ouvert, écrivez directement à " + ADDRESS;
+      }, 2500);
     });
   }
 
@@ -712,6 +1052,11 @@
     /* Étape 4 */
     initPipeline();
     initTilt();
+
+    /* Étape 5 */
+    initMobileNav();
+    initActiveNav();
+    initContactForm();
 
     initPreloader(function reveal() {
       document.body.classList.remove("is-loading");
